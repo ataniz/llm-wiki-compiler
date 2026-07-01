@@ -1,7 +1,7 @@
 ---
 title: "Installing llmwiki: npm Setup and Provider Configuration"
 sidebarTitle: "Installation"
-description: "Install llmwiki globally with npm and configure your LLM provider - Anthropic, OpenAI-compatible, Ollama, GitHub Copilot, or Claude Agent SDK."
+description: "Install llmwiki globally with npm and configure your LLM provider - Anthropic, OpenAI-compatible, Ollama, GitHub Copilot, Codex CLI, or Claude Agent SDK."
 ---
 
 llmwiki is a Node.js CLI that you install once globally with npm. After installation, you point it at an LLM provider by setting a handful of environment variables - or in some cases, no variables at all if you're already logged into Claude Code. This page covers the full installation process and every supported provider.
@@ -77,6 +77,27 @@ llmwiki calls an LLM during the compile and query phases. It does **not** requir
 
     <Warning>
       The `claude-agent` provider drives your Claude Code / Agent SDK session programmatically. Before using it, review Anthropic's current [Claude Code](https://www.anthropic.com/legal/consumer-terms) and Agent SDK terms to ensure your intended use complies with them.
+    </Warning>
+  </Tab>
+
+  <Tab title="Codex CLI">
+    The `codex-cli` provider routes calls through `codex exec` and authenticates using your **local Codex CLI login**. If `codex exec` already works in your terminal, llmwiki can compile without an `OPENAI_API_KEY`.
+
+    ```bash
+    codex login
+    export LLMWIKI_PROVIDER=codex-cli
+    export LLMWIKI_COMPILE_CONCURRENCY=1  # recommended for local CLI subprocesses
+    llmwiki compile
+    ```
+
+    **Notes:**
+    - Compile and structured extraction use `codex exec --output-last-message`; tool-shaped calls use Codex structured output with `--output-schema`.
+    - Codex CLI has no embeddings endpoint. `llmwiki compile` still works, and `llmwiki query` falls back when semantic search is unavailable.
+    - Set `LLMWIKI_MODEL` to pass a model override to `codex exec --model`. When unset, Codex uses its own configured default.
+    - Set `LLMWIKI_CODEX_HOME` if you need llmwiki to use a non-default Codex auth/config directory.
+
+    <Warning>
+      This provider uses your authenticated Codex CLI account. It avoids a separate Platform API key, but it is still remote Codex usage under your account, workspace, plan, and applicable terms.
     </Warning>
   </Tab>
 

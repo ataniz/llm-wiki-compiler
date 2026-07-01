@@ -12,6 +12,7 @@ import { AnthropicProvider } from "../src/providers/anthropic.js";
 import { OpenAIProvider } from "../src/providers/openai.js";
 import { OllamaProvider } from "../src/providers/ollama.js";
 import { MiniMaxProvider } from "../src/providers/minimax.js";
+import { CodexCliProvider } from "../src/providers/codex-cli.js";
 
 const TEST_SETTINGS_PATH_ENV = "LLMWIKI_CLAUDE_SETTINGS_PATH";
 const tempDirs: string[] = [];
@@ -63,6 +64,7 @@ describe("getProvider", () => {
     delete process.env.OLLAMA_EMBEDDINGS_HOST;
     delete process.env[TEST_SETTINGS_PATH_ENV];
     delete process.env.MINIMAX_API_KEY;
+    delete process.env.LLMWIKI_CODEX_BIN;
 
     for (const dir of tempDirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true });
@@ -126,6 +128,12 @@ describe("getProvider", () => {
     process.env.MINIMAX_API_KEY = "test-key";
     const provider = getProvider();
     expect(provider).toBeInstanceOf(MiniMaxProvider);
+  });
+
+  it("returns CodexCliProvider when LLMWIKI_PROVIDER=codex-cli", () => {
+    process.env.LLMWIKI_PROVIDER = "codex-cli";
+    const provider = getProvider();
+    expect(provider).toBeInstanceOf(CodexCliProvider);
   });
 
   it("throws when MINIMAX_API_KEY is absent for minimax provider", () => {

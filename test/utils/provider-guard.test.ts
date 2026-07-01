@@ -48,4 +48,10 @@ describe("ensureProviderAvailable error taxonomy", () => {
     expect(err.provider).toBe("bogus");
     expect(err.supported).toContain("anthropic");
   });
+
+  it("allows codex-cli without an API key", () => {
+    process.env.LLMWIKI_PROVIDER = "codex-cli";
+    delete process.env.OPENAI_API_KEY;
+    expect(() => ensureProviderAvailable()).not.toThrow();
+  });
 });

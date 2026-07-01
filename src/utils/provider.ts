@@ -13,6 +13,7 @@ import { OllamaProvider } from "../providers/ollama.js";
 import { MiniMaxProvider } from "../providers/minimax.js";
 import { CopilotProvider } from "../providers/copilot.js";
 import { ClaudeAgentProvider } from "../providers/claude-agent.js";
+import { CodexCliProvider } from "../providers/codex-cli.js";
 import {
   resolveAnthropicAuthFromEnv,
   resolveAnthropicBaseURLFromEnv,
@@ -56,7 +57,9 @@ export interface LLMProvider {
   embedBatch?(texts: string[], inputType?: EmbeddingInputType): Promise<number[][]>;
 }
 
-const SUPPORTED_PROVIDERS: ReadonlySet<string> = new Set(["anthropic", "claude-agent", "openai", "ollama", "minimax", "copilot"]);
+const SUPPORTED_PROVIDERS: ReadonlySet<string> = new Set(["anthropic", "claude-agent", "codex-cli", "openai", "ollama", "minimax", "copilot"]);
+
+type ModelProviderName = "openai" | "ollama" | "minimax" | "copilot" | "codex-cli";
 
 /**
  * Factory that returns the appropriate LLMProvider based on env vars.
@@ -73,6 +76,8 @@ export function getProvider(): LLMProvider {
       return getAnthropicProvider();
     case "claude-agent":
       return getClaudeAgentProvider();
+    case "codex-cli":
+      return getCodexCliProvider();
     case "openai":
       return new OpenAIProvider(getModelForProvider("openai"), {
         baseURL: readOptionalEnv("OPENAI_BASE_URL"),
@@ -99,7 +104,7 @@ function readOptionalEnv(name: string): string | undefined {
   return value ? value : undefined;
 }
 
-function getModelForProvider(providerName: "openai" | "ollama" | "minimax" | "copilot"): string {
+function getModelForProvider(providerName: ModelProviderName): string {
   return process.env.LLMWIKI_MODEL ?? PROVIDER_MODELS[providerName];
 }
 
@@ -148,6 +153,15 @@ function getClaudeAgentProvider(): ClaudeAgentProvider {
   return new ClaudeAgentProvider(model);
 }
 
+/**
+ * Build the Codex CLI provider. Auth is handled by the local Codex CLI login,
+ * so no OpenAI API key is read here. LLMWIKI_MODEL is optional: when unset,
+ * Codex uses its own configured default model.
+ */
+function getCodexCliProvider(): CodexCliProvider {
+  return new CodexCliProvider(readOptionalEnv("LLMWIKI_MODEL"));
+}
+
 function getProviderName(): string {
   const providerName = process.env.LLMWIKI_PROVIDER ?? DEFAULT_PROVIDER;
   if (!SUPPORTED_PROVIDERS.has(providerName)) {
@@ -177,5 +191,5 @@ export function resolveActiveModelId(): string {
   if (providerName === "anthropic") {
     return resolveAnthropicModelFromEnv() ?? PROVIDER_MODELS.anthropic;
   }
-  return getModelForProvider(providerName as "openai" | "ollama" | "minimax" | "copilot");
+  return getModelForProvider(providerName as ModelProviderName);
 }

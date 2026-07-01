@@ -52,6 +52,7 @@ export const DEFAULT_PROVIDER = "anthropic";
 export const PROVIDER_MODELS: Record<string, string> = {
   anthropic: "claude-sonnet-4-6",
   "claude-agent": "claude-sonnet-4-6",
+  "codex-cli": "codex-cli-default",
   openai: "gpt-4o",
   ollama: "llama3.1",
   minimax: "MiniMax-M2.7",
@@ -165,6 +166,7 @@ export const MAX_INFERRED_PARAGRAPHS_WITHOUT_CITATIONS = 2;
 export const EMBEDDING_MODELS: Record<string, string> = {
   anthropic: "voyage-3-lite",
   "claude-agent": "voyage-3-lite",
+  "codex-cli": "codex-cli-none",
   openai: "text-embedding-3-small",
   ollama: "nomic-embed-text",
 };
@@ -175,6 +177,7 @@ export const EMBED_BATCH_SIZES: Record<string, number> = {
   ollama: 64,
   anthropic: 128,
   "claude-agent": 128,
+  "codex-cli": 64,
 };
 
 /** Batch size for providers not in EMBED_BATCH_SIZES. */
@@ -186,6 +189,7 @@ export const EMBED_BATCH_CAPS: Record<string, number> = {
   ollama: 512, // no documented cap; internal ceiling to bound request size/memory
   anthropic: 1000,
   "claude-agent": 1000,
+  "codex-cli": 512,
 };
 
 /** Clamp ceiling for providers not in EMBED_BATCH_CAPS. */

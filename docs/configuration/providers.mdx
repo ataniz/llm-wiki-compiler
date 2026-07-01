@@ -1,10 +1,10 @@
 ---
 title: "LLM Provider Setup and Configuration Guide for llmwiki"
 sidebarTitle: "Providers"
-description: "Configure llmwiki to use Anthropic, OpenAI-compatible endpoints, Ollama, GitHub Copilot, or the Claude Agent SDK provider for local login."
+description: "Configure llmwiki to use Anthropic, OpenAI-compatible endpoints, Ollama, GitHub Copilot, Codex CLI, or the Claude Agent SDK provider for local login."
 ---
 
-llmwiki is provider-portable. Whether you have an Anthropic API key, a GitHub Copilot subscription, a locally-running Ollama server, or just a Claude Code login, you can point llmwiki at the right backend with a handful of environment variables - no config files required for most setups. Choose the provider that matches your existing credentials and infrastructure.
+llmwiki is provider-portable. Whether you have an Anthropic API key, a GitHub Copilot subscription, a locally-running Ollama server, a Codex CLI login, or just a Claude Code login, you can point llmwiki at the right backend with a handful of environment variables - no config files required for most setups. Choose the provider that matches your existing credentials and infrastructure.
 
 ## Configuration precedence
 
@@ -98,6 +98,43 @@ LLMWIKI_DEBUG=1 LLMWIKI_PROVIDER=claude-agent llmwiki compile
 
 <Warning>
   This provider drives your Claude Code / Agent SDK session programmatically to compile wikis. That is not automatically appropriate for every account type, plan, or environment. Before using it, review Anthropic's current [Claude Code](https://www.anthropic.com/legal/consumer-terms) and [Agent SDK](https://docs.anthropic.com/en/api/agent-sdk/overview) terms and usage policies, and make sure your intended use complies with them.
+</Warning>
+
+  </Tab>
+  <Tab title="Codex CLI">
+
+The `codex-cli` provider routes generation through `codex exec` instead of a direct OpenAI API client. It authenticates using your **local Codex CLI login** (ChatGPT/OAuth, Codex access token, or API-key mode already configured in Codex). llmwiki itself does not read `OPENAI_API_KEY`.
+
+**Setup**
+
+```bash
+codex login
+export LLMWIKI_PROVIDER=codex-cli
+export LLMWIKI_COMPILE_CONCURRENCY=1
+llmwiki compile
+```
+
+**Variables**
+
+| Variable | Required | Description |
+|---|---|---|
+| `LLMWIKI_PROVIDER` | Yes | Set to `codex-cli` |
+| `LLMWIKI_MODEL` | No | Passed to `codex exec --model`; when unset, Codex uses its configured default |
+| `LLMWIKI_CODEX_BIN` | No | Codex binary path; defaults to `codex` |
+| `LLMWIKI_CODEX_HOME` | No | Alternate Codex home directory for auth/config |
+| `LLMWIKI_CODEX_SANDBOX` | No | Sandbox passed to `codex exec`; defaults to `read-only` |
+| `LLMWIKI_CODEX_TIMEOUT_MS` | No | Per-request subprocess timeout; defaults to 30 minutes |
+
+**Embeddings**
+
+Codex CLI does not expose an embeddings endpoint. Compile still succeeds because embedding refresh is non-fatal by default. Query falls back from semantic retrieval to model-based page selection when embeddings are unavailable.
+
+<Note>
+  `LLMWIKI_COMPILE_CONCURRENCY=1` is recommended because each generation call starts a local Codex subprocess. Higher concurrency can work, but it is slower, noisier, and more likely to hit account or process limits.
+</Note>
+
+<Warning>
+  This provider uses your authenticated Codex CLI account. It avoids a separate Platform API key, but it is still remote Codex usage under your account, workspace, plan, and applicable terms.
 </Warning>
 
   </Tab>

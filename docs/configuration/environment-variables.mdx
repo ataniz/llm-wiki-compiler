@@ -14,7 +14,7 @@ You don't need to set everything - only the variables relevant to your chosen pr
 
 | Variable | Default | Description |
 |---|---|---|
-| `LLMWIKI_PROVIDER` | `anthropic` | Provider to use. One of: `anthropic`, `openai`, `ollama`, `copilot`, `claude-agent` |
+| `LLMWIKI_PROVIDER` | `anthropic` | Provider to use. One of: `anthropic`, `openai`, `ollama`, `copilot`, `claude-agent`, `codex-cli` |
 | `LLMWIKI_MODEL` | Provider default | Model name to use. Overrides the provider's built-in default model |
 | `LLMWIKI_EMBEDDING_MODEL` | Provider default | Embedding model to use. Relevant for `openai` and `ollama` providers |
 
@@ -56,6 +56,20 @@ Either `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` satisfies authentication - 
 | Variable | Required | Description |
 |---|---|---|
 | `GITHUB_TOKEN` | Yes (for `copilot` provider) | GitHub OAuth token with the `copilot` scope. Obtain with `gh auth token` after running `gh auth refresh --scopes copilot`. Classic PATs are not supported |
+
+---
+
+## Codex CLI
+
+| Variable | Required | Description |
+|---|---|---|
+| `LLMWIKI_PROVIDER` | Yes | Set to `codex-cli` |
+| `LLMWIKI_CODEX_BIN` | No | Codex binary path. Defaults to `codex` |
+| `LLMWIKI_CODEX_HOME` | No | Alternate Codex home directory for auth/config. When unset, Codex uses its normal default |
+| `LLMWIKI_CODEX_SANDBOX` | No | Sandbox passed to `codex exec`. Defaults to `read-only` |
+| `LLMWIKI_CODEX_TIMEOUT_MS` | No | Per-request subprocess timeout in milliseconds. Defaults to 30 minutes |
+
+`codex-cli` uses the local Codex CLI login. It does not require `OPENAI_API_KEY` in llmwiki, but `codex exec` must work in the shell where you run llmwiki.
 
 ---
 
