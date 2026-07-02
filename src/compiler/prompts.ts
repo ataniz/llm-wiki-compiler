@@ -34,7 +34,7 @@ function withLangLine(...lines: string[]): string[] {
  * downstream auditor can distinguish pages produced under different prompt
  * generations even when the model id is identical. Format is `vMAJOR`.
  */
-export const PROMPT_VERSION = "v1";
+export const PROMPT_VERSION = "v2";
 
 /** Allowed provenance state strings emitted by the LLM tool schema. */
 const PROVENANCE_STATE_VALUES: ProvenanceState[] = [
@@ -121,7 +121,7 @@ export function buildExtractionPrompt(
   existingIndex: string,
 ): string {
   const indexSection = existingIndex
-    ? `\n\nHere is the existing wiki index — avoid duplicating concepts already covered:\n\n${existingIndex}`
+    ? `\n\nHere is the existing wiki index — reuse these exact titles for anything they already cover; only mint concepts that are genuinely new:\n\n${existingIndex}`
     : "\n\nNo existing wiki pages yet.";
 
   return [
@@ -132,6 +132,16 @@ export function buildExtractionPrompt(
       "Focus on key ideas, techniques, patterns, or entities — not trivial details.",
       "Use the extract_concepts tool to return your findings.",
     ),
+    "",
+    "Naming discipline — this wiki merges evidence by title, so titles are identity:",
+    "  - Give each concept its plainest canonical title (e.g. 'Stopover in Istanbul',",
+    "    not 'Stopover in Istanbul as Product Proof'). Never append angle qualifiers",
+    "    such as 'strategy', 'pattern', 'as proof points', or 'framework' to a base concept.",
+    "  - If the source substantially covers a concept already in the existing index,",
+    "    return the EXACT existing title with is_new: false so its evidence merges into",
+    "    that page. Do not mint a renamed variant of an existing concept.",
+    "  - A different emphasis or angle on the same underlying idea is the SAME concept.",
+    "    Prefer fewer, stronger concepts over many overlapping ones.",
     "",
     "For every concept, emit provenance metadata so downstream tools can reason",
     "about reliability:",
@@ -161,6 +171,7 @@ export function buildPagePrompt(
   sourceContent: string,
   existingPage: string,
   relatedPages: string,
+  knownPageTitles: string[] = [],
 ): string {
   const existingSection = existingPage
     ? `\n\nExisting page to update:\n\n${existingPage}`
@@ -170,12 +181,20 @@ export function buildPagePrompt(
     ? `\n\nRelated wiki pages for cross-referencing:\n\n${relatedPages}`
     : "";
 
+  const hasWhitelist = knownPageTitles.length > 0;
+  const linkLine = hasWhitelist
+    ? "Add [[wikilinks]] where relevant, but ONLY to titles from the KNOWN WIKI PAGES list below. Never link a page that is not on the list."
+    : "Suggest [[wikilinks]] to related concepts where appropriate.";
+  const knownSection = hasWhitelist
+    ? `\n\nKNOWN WIKI PAGES — the only valid wikilink targets:\n\n${knownPageTitles.map((title) => `- ${title}`).join("\n")}`
+    : "";
+
   return [
     ...withLangLine(
       `You are a wiki author. Write a clear, well-structured markdown page about "${concept}".`,
       "Draw facts only from the provided source material.",
       "Include a ## Sources section at the end listing the source document.",
-      "Suggest [[wikilinks]] to related concepts where appropriate.",
+      linkLine,
       "Write in a neutral, informative tone. Be concise but thorough.",
     ),
     "",
@@ -198,6 +217,7 @@ export function buildPagePrompt(
     "so lint can surface excess-inferred-paragraphs warnings on review.",
     existingSection,
     relatedSection,
+    knownSection,
     "\n\n--- SOURCE MATERIAL ---\n\n",
     sourceContent,
   ].join("\n");
@@ -269,11 +289,15 @@ export function buildSeedPagePrompt(
   seed: SeedPage,
   rule: PageKindRule,
   relatedPagesContent: string,
+  knownPageTitles: string[] = [],
 ): string {
   const minLinks = rule.minWikilinks;
   const linkExpectation = minLinks > 0
     ? `Include at least ${minLinks} [[wikilinks]] to related pages.`
     : "Use [[wikilinks]] when referencing other pages.";
+  const whitelistLine = knownPageTitles.length > 0
+    ? `Only link to these known wiki pages (never invent other targets): ${knownPageTitles.join("; ")}.`
+    : "";
   return [
     ...withLangLine(
       `You are a wiki author. Write a ${seed.kind} page titled "${seed.title}".`,
@@ -281,6 +305,7 @@ export function buildSeedPagePrompt(
       `Summary line for context: ${seed.summary}`,
       "Draw facts only from the related wiki pages provided below.",
       linkExpectation,
+      ...(whitelistLine ? [whitelistLine] : []),
       "Write in a neutral, informative tone. Be concise but thorough.",
     ),
     "\n\n--- RELATED PAGES ---\n\n",

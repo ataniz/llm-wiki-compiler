@@ -58,7 +58,7 @@ import {
   checkPageMalformedCitations,
 } from "../linter/rules.js";
 import type { LintResult } from "../linter/types.js";
-import { renderMergedPageContent } from "./page-renderer.js";
+import { collectKnownPageTitles, renderMergedPageContent } from "./page-renderer.js";
 import * as output from "../utils/output.js";
 import { verbose } from "../utils/output.js";
 import { loadReviewPolicy } from "../review/config.js";
@@ -191,13 +191,17 @@ async function generatePagesPhase(
   const sourceStates = shouldBuildSourceStates
     ? await buildExtractionSourceStates(root, extractions)
     : {};
+  const knownPageTitles = await collectKnownPageTitles(
+    root,
+    merged.map((entry) => entry.concept.concept),
+  );
   const limit = pLimit(concurrency);
   // Collect per-outcome errors and candidate info into the ordered outcomes array
   // AFTER Promise.all, then derive candidates/review by iterating outcomes in source order.
   // This ensures stable, source-order ordering regardless of parallel completion timing.
   const outcomes = await Promise.all(
     merged.map((entry) => limit(async () => {
-      const result = await generateMergedPage(root, entry, schema, options, sourceStates, policy);
+      const result = await generateMergedPage(root, entry, schema, options, sourceStates, policy, knownPageTitles);
       return { entry, result };
     })),
   );
@@ -836,8 +840,9 @@ async function generateMergedPage(
   options: CompileOptions,
   sourceStates: SourceStateMap,
   policy: ReviewPolicy,
+  knownPageTitles: string[] = [],
 ): Promise<MergedPageOutcome> {
-  const fullPage = await renderMergedPageContent(root, entry, schema);
+  const fullPage = await renderMergedPageContent(root, entry, schema, knownPageTitles);
   const diagnostics = await collectReviewDiagnostics(root, entry, fullPage, schema);
   const signals = buildPolicySignals(fullPage, diagnostics);
   const reasons = evaluatePolicy(signals, policy);
@@ -994,7 +999,13 @@ async function generateSingleSeedPage(
   const pagePath = path.join(root, CONCEPTS_DIR, `${slug}.md`);
   const relatedContent = await loadSeedRelatedPages(root, seed.relatedSlugs ?? []);
   const rule = schema.kinds[seed.kind];
-  const system = buildSeedPagePrompt(seed, rule, relatedContent);
+  const knownPageTitles = [
+    ...new Set([
+      ...schema.seedPages.map((page) => page.title),
+      ...[...relatedContent.matchAll(/^title:\s*"?([^"\n]+)"?$/gm)].map((match) => match[1].trim()),
+    ]),
+  ].sort();
+  const system = buildSeedPagePrompt(seed, rule, relatedContent, knownPageTitles);
   const pageBody = await callClaude({
     system,
     messages: [{ role: "user", content: `Write the ${seed.kind} page titled "${seed.title}".` }],

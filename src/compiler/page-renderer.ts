@@ -36,6 +36,34 @@ interface RenderableConcept {
 }
 
 /**
+ * Collect the full set of valid wikilink targets for a compile run: titles of
+ * every existing concept page on disk plus the titles of all concepts being
+ * generated this run. Passed to the page prompt as a link whitelist so pages
+ * stop inventing links to pages that will never exist.
+ */
+export async function collectKnownPageTitles(
+  root: string,
+  runTitles: string[],
+): Promise<string[]> {
+  const titles = new Set<string>(runTitles);
+  const conceptsDir = path.join(root, CONCEPTS_DIR);
+  let entries: string[] = [];
+  try {
+    entries = await readdir(conceptsDir);
+  } catch {
+    entries = [];
+  }
+  for (const entry of entries) {
+    if (!entry.endsWith(".md")) continue;
+    const content = await safeReadFile(path.join(conceptsDir, entry));
+    if (!content) continue;
+    const meta = parseFrontmatter(content).meta;
+    if (typeof meta.title === "string" && meta.title.trim()) titles.add(meta.title.trim());
+  }
+  return [...titles].sort();
+}
+
+/**
  * Render a wiki page (frontmatter + body) for a merged concept by calling
  * the LLM with cross-referencing context from existing concept pages.
  * @param root - Project root directory.
@@ -47,6 +75,7 @@ export async function renderMergedPageContent(
   root: string,
   entry: RenderableConcept,
   schema: SchemaConfig,
+  knownPageTitles: string[] = [],
 ): Promise<string> {
   const pagePath = path.join(root, CONCEPTS_DIR, `${entry.slug}.md`);
   const existingPage = await safeReadFile(pagePath);
@@ -57,6 +86,7 @@ export async function renderMergedPageContent(
     entry.combinedContent,
     existingPage,
     relatedPages,
+    knownPageTitles,
   );
 
   const rawPageBody = await callClaude({
